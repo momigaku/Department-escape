@@ -192,6 +192,15 @@ function buildFloor(i) {
       o.dash = t !== 3 && t !== 7 && Math.random() < F.dash;
     }
   }
+  if (i >= 2) { // ハートを持ったオバチャン（点滅して走る、触るとライフ+1）
+    const cnt = i >= 6 ? 2 : 1;
+    for (let k = 0; k < cnt; k++) {
+      const lo = F.len * (cnt === 1 ? .3 : k ? .6 : .25), hi = F.len * (cnt === 1 ? .8 : k ? .9 : .5);
+      const c = obas.filter(o => o.x > lo && o.x < hi && [0, 1, 3, 5].includes(o.t) && !o.heart);
+      const o = c.length ? pick(c) : null;
+      if (o) { o.heart = true; o.t = o.t === 3 ? 0 : o.t; o.vx = 0; o.dash = false; o.dm = 0; o.sp *= 1.3; o.w = OBA[o.t].w; }
+    }
+  }
   P = { x: 30, y: (YMIN + YMAX) / 2, inv: 0, rot: 0, ph: 0, fly: 0, fx: 0, fy: 0, fvx: 0, fvy: 0, fs: 1, spin: 0, say: '', sayT: 0, face: 1 };
   cam = -20; floorT = 0;
 }
@@ -246,12 +255,14 @@ function beep(f, d, type = 'square', v = .08, slide = 0) {
   g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
 }
 const sHit = () => { beep(220, .35, 'sawtooth', .12, 60); beep(520, .15, 'square', .05, 900); };
+const sHeart = () => [880, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, .16, 'sine', .12), i * 80));
 const sClear = () => [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, .18, 'triangle', .1), i * 110));
 
 /* ===== HUD ===== */
 function hud() {
   $('lamps').innerHTML = FLOORS.map((F, i) => `<div class="lamp ${i === fi ? 'on' : i < fi ? 'done' : ''}">${F.f}</div>`).join('');
-  $('hp').innerHTML = Array.from({ length: MAXHIT }, (_, i) => `<i class="${i < hits ? 'lost' : ''}"></i>`).join('');
+  const lives = MAXHIT - hits;
+  $('hp').innerHTML = Array.from({ length: Math.max(MAXHIT, lives) }, (_, i) => `<i class="${i < lives ? '' : 'lost'}"></i>`).join('');
   $('time').textContent = time.toFixed(1) + '秒';
 }
 /* btns: [[ラベル, 関数, 'sub'?], ...] */
@@ -283,7 +294,7 @@ function startTest(i) { document.body.classList.remove('tm'); audio(); test = tr
 function floorIntro() {
   buildFloor(fi); hud(); state = 'intro';
   const F = FLOORS[fi];
-  overlay(`<span class="sale">${test ? 'テスト ' : ''}${F.f}F</span><h2>${F.name}</h2><p>${fi === LAST ? '最後のフロア！出口の自動ドアを目指せ！' : FLOORS[fi].types.includes(7) ? '子どもも走り回ってるで！右の下りエスカレーターを目指せ！' : '右にある下りエスカレーターを目指せ！'}</p>`, [['いくで！', () => { hideOv(); state = 'play'; }]]);
+  overlay(`<span class="sale">${test ? 'テスト ' : ''}${F.f}F</span><h2>${F.name}</h2><p>${fi === LAST ? '最後のフロア！出口の自動ドアを目指せ！' : FLOORS[fi].types.includes(7) ? '子どもも走り回ってるで！右の下りエスカレーターを目指せ！' : '右にある下りエスカレーターを目指せ！'}${fi >= 2 ? '<br>点滅してるハートの人に触るとライフ+1！' : ''}</p>`, [['いくで！', () => { hideOv(); state = 'play'; }]]);
 }
 const testAgain = () => startTest(fi);
 function testEnd(title, msg) {
@@ -367,6 +378,13 @@ function update(k) {
     if (o.sayT > 0) o.sayT -= k;
     else if (Math.abs(o.x - P.x) < 320 && Math.random() < .004 * k) { o.say = pick(d.lines); o.sayT = 110; }
     // 当たり判定
+    if (o.heart && !(P.fly > 0) && Math.abs(o.x - P.x) < o.w / 2 + 12 && Math.abs(o.y - P.y) < 28) { // ハートゲット
+      o.heart = false; hits = Math.max(hits - 1, MAXHIT - 9); hud(); sHeart();
+      P.inv = Math.max(P.inv, 60); P.say = 'やったー！'; P.sayT = 70;
+      o.say = pick(['ハートあげるわ！', '持っていき！', '元気出しや！']); o.sayT = 100;
+      pops.push({ x: P.x, y: P.y - 30, t: 55, s: 'ライフ+1', c: '#ff4d7d' });
+      continue;
+    }
     if (P.inv <= 0 && !(P.fly > 0) && Math.abs(o.x - P.x) < o.w / 2 + 9 && Math.abs(o.y - P.y) < 24) {
       if (!god) hits++;
       hud(); sHit(); shake = 14;
@@ -458,10 +476,22 @@ function legs(ph, col, spread = 6) {
   ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-spread / 2, 4); ctx.lineTo(-spread / 2 + s, 16); ctx.moveTo(spread / 2, 4); ctx.lineTo(spread / 2 - s, 16); ctx.stroke();
 }
+function drawHeart(x, y, s) {
+  ctx.beginPath(); ctx.moveTo(x, y + s * .9);
+  ctx.bezierCurveTo(x - s * 1.7, y - s * .2, x - s * .7, y - s * 1.5, x, y - s * .5);
+  ctx.bezierCurveTo(x + s * .7, y - s * 1.5, x + s * 1.7, y - s * .2, x, y + s * .9);
+  ctx.fillStyle = '#ff4d7d'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = '#fff9'; ctx.beginPath(); ctx.arc(x - s * .55, y - s * .55, s * .22, 0, 7); ctx.fill();
+}
 function drawOba(o) {
   const d = OBA[o.t], X = sx(o.x), Y = o.y;
   if (X < -80 || X > W + 80) return;
   ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(X, Y + 16, o.w / 2, 6, 0, 0, 7); ctx.fill();
+  if (o.heart) {
+    const gl = ctx.createRadialGradient(X, Y - 20, 4, X, Y - 20, 42); gl.addColorStop(0, '#ff7aa6aa'); gl.addColorStop(1, '#ff7aa600');
+    ctx.fillStyle = gl; ctx.fillRect(X - 42, Y - 62, 84, 84);
+    ctx.globalAlpha = Math.floor(performance.now() / 110) % 2 ? 1 : .35; // 点滅
+  }
   const img = imgs.oba[o.t];
   if (o.t === 7 && !(img && img.complete && img.naturalWidth)) { drawKid(o, X, Y); if (o.sayT > 0) bubble(X, Y - 40, o.say); return; }
   if (img && img.complete && img.naturalWidth) { ctx.drawImage(img, X - 22, Y - 44, 44, 60); }
@@ -492,6 +522,8 @@ function drawOba(o) {
     ctx.fillStyle = '#f28d8d88'; ctx.beginPath(); ctx.arc(2, -25, 3, 0, 7); ctx.fill();
     ctx.restore();
   }
+  ctx.globalAlpha = 1;
+  if (o.heart) drawHeart(X + o.face * 22, Y - 20 + Math.sin(o.ph * .3) * 2, 8.5 + Math.sin(performance.now() / 140) * 1.3); // 手に持ったハート
   if (o.dm === 1) { ctx.font = '400 22px "Dela Gothic One"'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('！', X, Y - 50); ctx.fillStyle = '#e8322c'; ctx.fillText('！', X, Y - 50); }
   else if (o.dm === 2) { ctx.strokeStyle = '#3b0d1766'; ctx.lineWidth = 2; ctx.beginPath(); for (const dx of [-12, 0, 12]) { ctx.moveTo(X + dx, Y - 24 - o.dir * 22); ctx.lineTo(X + dx, Y - 24 - o.dir * 40); } ctx.stroke(); }
   if (o.sayT > 0) bubble(X, Y - 50, o.say);
@@ -555,7 +587,7 @@ function render() {
       ctx.globalAlpha = Math.min(1, p.t / 20); ctx.font = '400 22px "Dela Gothic One"'; ctx.textAlign = 'center';
       const px = sx(p.x), py = Math.max(30, p.y - (50 - p.t) * .6);
       ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(p.s, px, py);
-      ctx.fillStyle = '#e8322c'; ctx.fillText(p.s, px, py); ctx.globalAlpha = 1;
+      ctx.fillStyle = p.c || '#e8322c'; ctx.fillText(p.s, px, py); ctx.globalAlpha = 1;
     }
     // 進み具合バー（下）
     const F = FLOORS[fi], prog = Math.min(1, Math.max(0, P.x / F.len));
