@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歳末デパート大脱出</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: にぎやかで笑える年末の大阪デパート、ゲーム筐体のノリ
+   IDEA: デパートのエレベーター階数表示＋館内案内板の筐体
+   PICTURE: 縦長のゲーム画面そのもの、オバチャンだらけの売り場
+   COLOUR and TYPE: えんじ色の館内、金の階数ランプ、セール赤。Dela Gothic One＋M PLUS Rounded
+   LAYOUT: 上に階数ランプとHUD、中央にゲーム画面、下に操作説明 */
+:root{color-scheme:dark;--bg:#3b0d17;--wall:#5a1624;--gold:#f2c14e;--red:#e8322c;--ink:#fff6e6;--dim:#e9cfa8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0,#6d1a2b,var(--bg) 70%);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;min-height:100svh}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 10px 20px}
+h1{font:400 clamp(22px,5vw,32px)/1.05 "Dela Gothic One",sans-serif;margin:0;color:var(--gold);text-shadow:0 3px 0 #000a;letter-spacing:.02em}
+.panel{width:min(100%,calc((100svh - 170px)*16/9),960px);display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1d0509;border:3px solid var(--gold);border-radius:14px;padding:6px 10px;box-shadow:inset 0 0 0 2px #000}
+.lamps{display:flex;gap:3px;flex-wrap:wrap}
+.lamp{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:400 13px "Dela Gothic One";color:#6b4a2a;background:#2b120c;border:2px solid #4a2a18}
+.lamp.on{color:#3b1400;background:radial-gradient(circle at 40% 35%,#fff4c2,var(--gold) 60%,#c58a12);border-color:#fff1b0;box-shadow:0 0 12px #f2c14ecc}
+.lamp.done{color:#c9a15a}
+.hp{display:flex;gap:3px;align-items:center;font-size:13px;color:var(--dim)}
+.hp i{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:inset -2px -2px 0 #0004}
+.hp i.lost{background:#3a2320}
+.time{font:400 16px "Dela Gothic One";color:var(--gold);white-space:nowrap}
+.screen{position:relative;width:min(100%,calc((100svh - 170px)*16/9),960px);aspect-ratio:16/9;border:6px solid var(--gold);border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 4px #1d0509,0 18px 40px #000a}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.ov{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;text-align:center;padding:16px 20px;background:#2a0710e6;transition:opacity .25s}
+.ov.hide{opacity:0;pointer-events:none}
+.ov h2{font:400 clamp(20px,4.2vw,36px)/1.1 "Dela Gothic One";margin:0;color:var(--gold);text-wrap:balance}
+.ov p{margin:0;max-width:44ch;font-size:clamp(13px,1.8vw,16px);color:var(--dim);font-weight:500}
+.ov .big{font:400 20px "Dela Gothic One";color:#fff}
+.btn{font:400 18px "Dela Gothic One";color:#3b1400;background:linear-gradient(#ffe08a,var(--gold));border:0;border-radius:999px;padding:12px 30px;min-height:48px;cursor:pointer;box-shadow:0 5px 0 #a8740c}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a8740c}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.test{margin-top:6px;padding:10px 12px;border:2px dashed #f2c14e88;border-radius:12px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.test b{font:400 14px "Dela Gothic One";color:var(--gold)}
+.fl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.fl button{font:400 15px "Dela Gothic One";width:46px;height:44px;border-radius:10px;border:2px solid var(--gold);background:#1d0509;color:var(--gold);cursor:pointer}
+.fl button:hover,.fl button:focus-visible{background:var(--gold);color:#3b1400;outline:none}
+.endbtn{font:400 14px "Dela Gothic One";min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid var(--gold);background:#1d0509;color:var(--gold);cursor:pointer}
+.endbtn:hover,.endbtn:focus-visible{background:var(--gold);color:#3b1400;outline:none}
+.test label{font-size:14px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.test input{width:20px;height:20px;accent-color:#f2c14e}
+.btn.sub{background:#1d0509;color:var(--gold);border:2px solid var(--gold);box-shadow:none}
+.tm .panel{display:none}
+.end .screen,.tm .screen{aspect-ratio:auto;width:min(100%,420px)}
+.end #cv,.tm #cv{display:none}
+.end .ov,.tm .ov{position:relative;inset:auto;min-height:min(calc(100svh - 120px),680px);background:linear-gradient(#5a1624,#2a0710);gap:16px;padding:28px 20px}
+.end .ov h2,.tm .ov h2{font-size:clamp(26px,7.5vw,34px)}
+.end .ov p,.tm .ov p{font-size:15px;max-width:30ch}
+.btn.start{font-size:28px;width:min(100%,300px);min-height:72px;padding:14px 20px;box-shadow:0 7px 0 #a8740c,0 0 28px #f2c14e88;animation:pulse 1.4s ease-in-out infinite}
+.btn.start:active{transform:translateY(4px);box-shadow:0 3px 0 #a8740c}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.end .panel{display:none}
+.end .ov{min-height:0;padding:22px 20px;gap:12px}
+@media(orientation:landscape){body.touch.end .stage{flex-direction:row;justify-content:center;gap:12px}body.touch.end.pad-r .stage{flex-direction:row-reverse}body.touch.end .pad{width:140px}.end .ov h2{font-size:26px}.end .ov{gap:8px;padding:16px}}
+.endcv{position:static!important;height:auto!important;display:block;width:min(100%,380px);aspect-ratio:4/3;border-radius:14px;border:3px solid var(--gold);box-shadow:0 8px 24px #0007;flex:none}
+@media(orientation:landscape) and (max-height:520px){.end .ov{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:center;justify-items:center}.end .endcv{grid-row:1/span 9;width:min(46vw,calc((100svh - 40px)*4/3),340px)}.end .ov p:not(.big){display:none}body.end .screen,body.touch.end .screen{width:min(calc(100vw - 180px),720px)}body.end .endcv{width:min(calc((100vw - 180px)*.5),calc((100svh - 50px)*4/3),340px)}}
+.tm .test{width:min(100%,300px)}
+.rules{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--ink)}
+.rules span{background:#00000040;border-radius:999px;padding:4px 10px}
+@media(prefers-reduced-motion:reduce){.btn.start,.pad b.ready{animation:none}}
+.stage{display:flex;flex-direction:column-reverse;align-items:center;gap:12px;width:100%}
+.pad{position:relative;flex:none;width:clamp(130px,40vw,180px);aspect-ratio:1;border-radius:50%;background:#1d0509aa;border:2px solid #f2c14eaa;touch-action:none;display:none;user-select:none;-webkit-user-select:none}
+.pad i{position:absolute;width:34%;height:34%;background:#f2c14e33;border:2px solid #f2c14ecc;border-radius:8px}
+.pad i::after{content:"";position:absolute;inset:0;margin:auto;width:0;height:0;border:9px solid transparent}
+.pad .u{left:33%;top:3%}.pad .u::after{border-bottom-color:#f2c14e;transform:translateY(-4px)}
+.pad .d{left:33%;bottom:3%}.pad .d::after{border-top-color:#f2c14e;transform:translateY(4px)}
+.pad .r{top:33%;right:3%}.pad .r::after{border-left-color:#f2c14e;transform:translateX(4px)}
+.pad i.on{background:#f2c14e}.pad i.on::after{filter:brightness(.3)}
+.pad b{position:absolute;inset:35%;border-radius:50%;background:#3b1400;border:2px solid #f2c14eaa;display:grid;place-items:center;font:400 clamp(10px,2.6vw,13px)/1 "Dela Gothic One";color:#f2c14e99}
+.pad b.ready{background:#f2c14e;color:#3b1400;border-color:#fff;box-shadow:0 0 12px #f2c14ecc;animation:pulse 1.2s ease-in-out infinite}
+.pad b.push{transform:scale(.88)}
+.touch .pad{display:block}.tm .pad{display:none}
+.padopt{display:none;align-items:center;gap:10px;font-size:14px}
+.touch .padopt{display:flex}
+.seg{display:flex;border:2px solid var(--gold);border-radius:999px;overflow:hidden}
+.seg button{font:400 15px "Dela Gothic One";min-width:64px;min-height:44px;border:0;background:#1d0509;color:var(--gold);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--gold);color:#3b1400}
+.seg button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+@media(orientation:portrait){.touch.pad-l .pad{align-self:flex-start;margin-left:6%}.touch.pad-r .pad{align-self:flex-end;margin-right:6%}}
+@media(orientation:landscape){
+ .touch .stage{flex-direction:row;justify-content:center;gap:10px}
+ .touch.pad-r .stage{flex-direction:row-reverse}
+ .touch.pad-c .stage{flex-direction:column-reverse;gap:6px}
+ .touch.pad-c .pad{width:clamp(110px,26svh,130px)}
+ .touch.pad-c .panel{width:min(100%,960px)}
+ .touch.pad-c .screen{width:min(100%,calc((100svh - 50px - clamp(110px,26svh,130px) - 6px)*16/9),960px)}
+ .touch .pad{width:clamp(110px,26svh + 30px,170px)}
+ .touch .screen,.touch .panel{width:min(calc(100vw - 200px),calc((100svh - 50px)*16/9),960px)}
+ .touch.tm .screen{width:min(100%,420px)}
+}
+@media(max-height:520px){h1,.help{display:none}.wrap{padding:4px 6px;gap:4px}.panel{padding:2px 8px;width:min(100%,calc((100svh - 50px)*16/9),960px)}.lamp{width:24px;height:24px;font-size:12px}.screen{width:min(100%,calc((100svh - 50px)*16/9),960px);border-width:4px}}
+@media(max-width:560px){.lamp{width:22px;height:22px;font-size:11px}}
+.help{font-size:13px;color:var(--dim);text-align:center;max-width:960px}
+.sale{display:inline-block;background:var(--red);color:#fff;font:400 13px "Dela Gothic One";padding:3px 10px;border-radius:4px;transform:rotate(-3deg)}
+@media(prefers-reduced-motion:reduce){.ov{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>歳末デパート大脱出</h1>
+  <div class="panel">
+    <div class="lamps" id="lamps"></div>
+    <div class="hp" id="hp"></div>
+    <div class="time" id="time">0.0秒</div>
+  </div>
+  <div class="stage">
+  <div class="pad" id="pad" aria-label="十字キー"><i class="u"></i><i class="r"></i><i class="d"></i><b id="ok">決定</b></div>
+  <div class="screen" id="screen">
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ov">
+      <span class="sale">歳末大バーゲン開催中</span>
+      <h2>オバチャンの海を抜けて1階へ！</h2>
+      <p>10階のレストラン街でお昼を食べ終わったら、売り場はバーゲンに走るオバチャンでいっぱい。ぶつからずに下りエスカレーターを目指そう。5回はじき飛ばされたらアウト。</p>
+    </div>
+  </div>
+  </div>
+  <div class="help">操作：→↑↓ / WDS（後ろには戻れない）　｜　スマホ：十字キー、または画面をなぞって移動　｜　スマホは横向きがおすすめ</div>
+</div>
+<script>
+{
+/* ===== キャラ差し替え用 =====
+   画像を使うときは data:URI などを入れてください（空なら図形で描画）
+   boy: 主人公、oba: オバチャン7種（0〜6の順） */
+const CHARA = { boy: '', oba: ['', '', '', '', '', '', '', ''] }; // oba[7] は子ども
+
+const W = 640, H = 360, TOP = 70, BOT = 14, YMIN = TOP + 18, YMAX = H - BOT - 4, MAXHIT = 5;
+const FLOORS = [
+  { f: 10, name: 'レストラン街', len: 1500, bg: '#f3e2c0', tile: '#e6cfa2', shelf: ['#b5452f', '#e39b3b', '#f6d57a'], gap: 165, spd: [1.3, 1.8], types: [0, 2], dbl: 0.05 },
+  { f: 9, name: '催事場・物産展', len: 1700, bg: '#fbe9d0', tile: '#efd2a8', shelf: ['#c0392b', '#f2c14e', '#7a4a2a'], gap: 150, spd: [1.4, 2.0], types: [0, 2, 3], dbl: 0.1 },
+  { f: 8, name: '家具・インテリア', len: 1900, bg: '#efe6da', tile: '#ddd0bd', shelf: ['#8a5a3a', '#c9a87a', '#5f7f5a'], gap: 140, spd: [1.5, 2.2], types: [0, 1, 2, 3], dbl: 0.15 },
+  { f: 7, name: '家電・時計', len: 2100, bg: '#e6ecf2', tile: '#cfd9e3', shelf: ['#2f3b52', '#9aa3ad', '#3a8fd0'], gap: 128, spd: [1.6, 2.4], types: [0, 1, 2, 3, 4], dbl: 0.2 },
+  { f: 6, name: 'スポーツ用品', len: 2300, bg: '#e3f1e0', tile: '#c8e3c2', shelf: ['#2e8b57', '#f2c14e', '#e8322c'], gap: 118, spd: [1.7, 2.6], types: [0, 1, 2, 3, 4, 6], dbl: 0.25 },
+  { f: 5, name: '子ども服・ベビー', len: 2500, bg: '#fdf0d8', tile: '#f5dcb0', shelf: ['#f39cc0', '#7fc8e8', '#f2c14e'], gap: 110, spd: [1.8, 2.7], types: [0, 1, 3, 4, 5, 7, 7], dbl: 0.3 },
+  { f: 4, name: 'おもちゃ・文具', len: 2700, bg: '#dff0f4', tile: '#c5e2ea', shelf: ['#3a8fd0', '#f2c14e', '#e8322c'], gap: 102, spd: [1.9, 2.9], types: [0, 1, 2, 3, 4, 5, 7, 7, 7], dbl: 0.35 },
+  { f: 3, name: '紳士服', len: 2900, bg: '#e4e1da', tile: '#d0ccc2', shelf: ['#2f3b52', '#6c6f78', '#8a5a3a'], gap: 95, spd: [2.0, 3.0], types: [0, 1, 2, 3, 4, 5, 6], dbl: 0.4 },
+  { f: 2, name: '婦人服', len: 3100, bg: '#f8e1ea', tile: '#efc9d7', shelf: ['#d0407a', '#9b59b6', '#f39cc0'], gap: 88, spd: [2.2, 3.3], types: [0, 1, 2, 3, 4, 5, 6], dbl: 0.48 },
+  { f: 1, name: '食品・化粧品', len: 3400, bg: '#fff3d6', tile: '#f3dfae', shelf: ['#3c9a4c', '#e8322c', '#f2a03a'], gap: 80, spd: [2.4, 3.6], types: [0, 1, 2, 3, 4, 5, 6], dbl: 0.55 }
+];
+const LAST = FLOORS.length - 1;
+/* 3ステージ目から「斜め移動」「急ダッシュ」のオバチャンが混ざり、下の階ほど増える */
+FLOORS.forEach((F, i) => { F.diag = i < 2 ? 0 : Math.min(.45, .08 + .05 * (i - 2)); F.dash = i < 2 ? 0 : Math.min(.5, .1 + .055 * (i - 2)); });
+/* オバチャン図鑑 */
+const OBA = [
+  { n: 'ヒョウ柄', w: 34, k: 1.0, dress: '#d9a441', hair: '#5a2d82', lines: ['安いでー！', 'どいてどいて！', 'それウチが先や！'] },
+  { n: 'パンチパーマ', w: 32, k: 1.4, dress: '#e2557d', hair: '#7b3fa0', lines: ['急がな売り切れる！', '半額やて！', 'ちょっと通してや〜'] },
+  { n: '紙袋どっさり', w: 56, k: 0.7, dress: '#4f9a62', hair: '#3a2418', lines: ['まだ買うで！', '袋重たいわぁ', 'これも安かってん'] },
+  { n: '飴ちゃん', w: 34, k: 1.0, dress: '#f08a2e', hair: '#8a5a3a', lines: ['飴ちゃんいる？', 'ボク、どこの子？', 'ほれ、持っていき'] },
+  { n: 'カート暴走', w: 66, k: 1.25, dress: '#3a7bc8', hair: '#222', lines: ['カート通るでー！', 'ブレーキないねん！', 'あぶないあぶない！'] },
+  { n: 'トラ柄', w: 36, k: 1.0, dress: '#f2c14e', hair: '#c0392b', lines: ['ボク待ちぃ！', 'ええもん持ってるな', 'ちょっと兄ちゃん！'] },
+  { n: 'ジグザグ', w: 34, k: 1.1, dress: '#c8302c', hair: '#e8e0d0', lines: ['こっちも安い！', 'あっちも安い！', 'どっちも買う！'] },
+  { n: '子ども', w: 24, k: 1.5, dress: '#3fa7d6', hair: '#2b1d14', lines: ['わーい！', 'おもちゃ買ってー！', 'ママどこー？', 'ぶーん！', 'これほしい！'] }
+];
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const imgs = { boy: null, oba: [] };
+const loadImg = s => { if (!s) return null; const i = new Image(); i.src = s; return i; };
+imgs.boy = loadImg(CHARA.boy); imgs.oba = CHARA.oba.map(loadImg);
+
+let dpr = 1;
+const fit = () => { dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; };
+fit(); window.addEventListener('resize', fit);
+
+let best = null; try { best = parseFloat(localStorage.getItem('dept-best-time')) || null; } catch (e) {}
+
+let test = false, god = false, padSide = 'c';
+try { const v = localStorage.getItem('dept-pad'); if (['l', 'c', 'r'].includes(v)) padSide = v; } catch (e) {}
+const applySide = () => { for (const k of ['l', 'c', 'r']) document.body.classList.toggle('pad-' + k, padSide === k); };
+applySide();
+let state = 'title', fi = 0, hits = 0, time = 0, floorT = 0, cam = 0, obas = [], pops = [], P, shake = 0;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function buildFloor(i) {
+  const F = FLOORS[i]; obas = []; pops = [];
+  for (let x = 260; x < F.len - 160; x += F.gap * rnd(0.8, 1.2)) {
+    const n = Math.random() < F.dbl ? 2 : 1;
+    for (let j = 0; j < n; j++) {
+      const t = pick(F.types), d = OBA[t];
+      const bx = x + (j ? rnd(-14, 14) : 0);
+      obas.push({ t, x: bx, bx, y: rnd(YMIN, YMAX), dir: Math.random() < .5 ? -1 : 1, face: Math.random() < .5 ? -1 : 1, sp: rnd(F.spd[0], F.spd[1]) * d.k * .85, w: d.w, ph: Math.random() * 6, cd: rnd(40, 120), say: '', sayT: 0, stop: 0,
+        vx: 0, dm: 0, dcd: rnd(60, 200) });
+      const o = obas[obas.length - 1];
+      if (t !== 6 && t !== 7 && Math.random() < F.diag) o.vx = (Math.random() < .5 ? -1 : 1) * o.sp * .75;
+      o.dash = t !== 3 && t !== 7 && Math.random() < F.dash;
+    }
+  }
+  P = { x: 30, y: (YMIN + YMAX) / 2, inv: 0, rot: 0, ph: 0, fly: 0, fx: 0, fy: 0, fvx: 0, fvy: 0, fs: 1, spin: 0, say: '', sayT: 0, face: 1 };
+  cam = -20; floorT = 0;
+}
+
+/* ===== 入力 ===== */
+const keys = {};
+/* 十字キー（スマホ）：指をすべらせて8方向に動ける */
+const pad = $('pad'), pk = { u: 'arrowup', d: 'arrowdown', r: 'arrowright' };
+if (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+function padSet(e) {
+  const r = pad.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - .5, dy = (e.clientY - r.top) / r.height - .5;
+  const on = e.type !== 'pointerup' && e.type !== 'pointercancel' && Math.hypot(dx, dy) > .1;
+  const st = { u: on && dy < -.15, d: on && dy > .15, r: on && dx > .15 };
+  for (const c in pk) { keys[pk[c]] = st[c]; pad.querySelector('.' + c).classList.toggle('on', st[c]); }
+}
+function decide() { // 決定キー：表示中の画面のボタン（いくで！／次の階へ など）を押す
+  const o = $('ov'), ok = $('ok');
+  ok.classList.add('push'); setTimeout(() => ok.classList.remove('push'), 120);
+  if (!o.classList.contains('hide')) o.querySelector('.btns .btn')?.click();
+}
+pad.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const r = pad.getBoundingClientRect();
+  if (Math.hypot((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5) < .16) return decide(); // 真ん中＝決定
+  pad.setPointerCapture(e.pointerId); padSet(e);
+});
+pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) padSet(e); });
+pad.addEventListener('pointerup', padSet); pad.addEventListener('pointercancel', padSet);
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if ((e.key === 'Enter' || e.key === ' ') && !$('ov').classList.contains('hide') && !document.activeElement?.closest('.test')) $('ov').querySelector('.btn')?.click();
+  if (e.key === 'Escape' && test && state !== 'title') titleScreen();
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+let drag = null;
+cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, s: W / r.width }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag || state !== 'play' || !P) return;
+  const dx = (e.clientX - drag.x) * drag.s * 1.25, dy = (e.clientY - drag.y) * drag.s * 1.25;
+  if (!(P.fly > 0)) { P.x += Math.max(0, dx); P.y += dy; }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = () => drag = null;
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+/* ===== 音 ===== */
+let ac = null;
+function beep(f, d, type = 'square', v = .08, slide = 0) {
+  if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+const sHit = () => { beep(220, .35, 'sawtooth', .12, 60); beep(520, .15, 'square', .05, 900); };
+const sClear = () => [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, .18, 'triangle', .1), i * 110));
+
+/* ===== HUD ===== */
+function hud() {
+  $('lamps').innerHTML = FLOORS.map((F, i) => `<div class="lamp ${i === fi ? 'on' : i < fi ? 'done' : ''}">${F.f}</div>`).join('');
+  $('hp').innerHTML = Array.from({ length: MAXHIT }, (_, i) => `<i class="${i < hits ? 'lost' : ''}"></i>`).join('');
+  $('time').textContent = time.toFixed(1) + '秒';
+}
+/* btns: [[ラベル, 関数, 'sub'?], ...] */
+function overlay(html, btns = [], after = '') {
+  const o = $('ov');
+  o.innerHTML = html + `<div class="btns">${btns.map((b, i) => `<button class="btn ${b[2] || ''}" data-i="${i}">${b[0]}</button>`).join('')}</div>` + after;
+  o.classList.remove('hide'); $('ok').classList.add('ready');
+  o.querySelectorAll('.btns button').forEach(b => b.onclick = btns[b.dataset.i][1]);
+  o.querySelector('.btns button')?.focus({ preventScroll: true });
+}
+const hideOv = () => { $('ov').classList.add('hide'); $('ok').classList.remove('ready'); };
+const audio = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} };
+
+function titleScreen() {
+  document.body.classList.remove('end');
+  state = 'title'; test = false; fi = 0; hits = 0; time = 0; buildFloor(0); hud();
+  document.body.classList.add('tm');
+  overlay(`<span class="sale">歳末大バーゲン開催中</span><h2>オバチャンの海を抜けて<br>1階へ脱出せよ！</h2><p>お昼を食べ終わったら、売り場はバーゲンに走るオバチャンでいっぱい。ぶつからずに右へ進んで、10階から1階まで下りよう。</p><div class="rules"><span>5回飛ばされたらアウト</span><span>止まって隙間を待てる</span></div>`,
+    [['スタート', startGame, 'start']],
+    `<div class="padopt"><span>十字キーの位置</span><div class="seg"><button data-side="l" aria-pressed="${padSide === 'l'}">左</button><button data-side="c" aria-pressed="${padSide === 'c'}">中央</button><button data-side="r" aria-pressed="${padSide === 'r'}">右</button></div></div>`);
+  $('ov').querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+    padSide = b.dataset.side; applySide();
+    $('ov').querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    try { localStorage.setItem('dept-pad', padSide); } catch (e) {}
+  });
+}
+function startGame() { document.body.classList.remove('tm', 'end'); audio(); test = false; fi = 0; hits = 0; time = 0; floorIntro(); }
+function startTest(i) { document.body.classList.remove('tm'); audio(); test = true; fi = i; hits = 0; time = 0; floorIntro(); }
+function floorIntro() {
+  buildFloor(fi); hud(); state = 'intro';
+  const F = FLOORS[fi];
+  overlay(`<span class="sale">${test ? 'テスト ' : ''}${F.f}F</span><h2>${F.name}</h2><p>${fi === LAST ? '最後のフロア！出口の自動ドアを目指せ！' : FLOORS[fi].types.includes(7) ? '子どもも走り回ってるで！右の下りエスカレーターを目指せ！' : '右にある下りエスカレーターを目指せ！'}</p>`, [['いくで！', () => { hideOv(); state = 'play'; }]]);
+}
+const testAgain = () => startTest(fi);
+function testEnd(title, msg) {
+  overlay(`<span class="sale">テスト ${FLOORS[fi].f}F</span><h2>${title}</h2><p>${msg}</p><p>タイム ${time.toFixed(1)}秒</p>`,
+    [['もう一回この階', testAgain], ['テストメニュー', titleScreen, 'sub']]);
+}
+function floorClear() {
+  sClear(); state = 'clear';
+  if (test) return testEnd(`${FLOORS[fi].f}F クリア！`, 'テストプレイ完了。');
+  if (fi === LAST) return win();
+  fi++; hud();
+  overlay(`<h2>${FLOORS[fi - 1].f}F 突破！</h2><p>エスカレーターで${FLOORS[fi].f}階へ…<br>下はもっと混んでるで。</p>`, [[`${FLOORS[fi].f}Fへ`, floorIntro]]);
+}
+/* テスト用：いきなりエンディングを表示（記録は保存しない） */
+function showEnding() {
+  document.body.classList.remove('tm'); audio(); sClear();
+  test = false; fi = LAST; hits = 0; time = 0; buildFloor(LAST);
+  P.x = FLOORS[LAST].len; cam = FLOORS[LAST].len + 150 - W; hud();
+  state = 'clear'; win(true);
+}
+function win(preview) {
+  document.body.classList.add('end');
+  if (preview) return void overlay(`<canvas id="endcv" class="endcv" aria-label="青空に向かって両手を上げる少年の後ろ姿"></canvas><span class="sale">脱出成功（テスト表示）</span><h2>外の空気、うまぁ…</h2><p>オバチャンの海をくぐり抜けて、ついにデパートの外へ。冬の空気がおいしい。早く帰ってゲームの続きをしよう。</p><p class="big">タイム --.-秒</p><p>本番ではここにクリアタイムとベスト記録が出ます。</p>`, [['タイトルへ', titleScreen], ['もう一回見る', showEnding, 'sub']]), startEndingAnim();
+  let rec = ''; const sc = time;
+  if (!best || sc < best) { best = sc; rec = '<p class="big">ベスト更新！</p>'; try { localStorage.setItem('dept-best-time', sc.toFixed(1)); } catch (e) {} }
+  overlay(`<canvas id="endcv" class="endcv" aria-label="青空に向かって両手を上げる少年の後ろ姿"></canvas><span class="sale">脱出成功</span><h2>外の空気、うまぁ…</h2><p>オバチャンの海をくぐり抜けて、ついにデパートの外へ。冬の空気がおいしい。早く帰ってゲームの続きをしよう。</p><p class="big">タイム ${sc.toFixed(1)}秒</p>${best ? `<p>ベスト ${best.toFixed(1)}秒</p>` : ''}${rec}`, [['もう一回', startGame], ['タイトルへ', titleScreen, 'sub']]);
+  startEndingAnim();
+}
+function gameOver() {
+  state = 'over'; beep(300, .6, 'sawtooth', .1, 80);
+  if (test) return testEnd('もうアカン…', `${FLOORS[fi].name}で力尽きた。`);
+  overlay(`<h2>もうアカン…</h2><p>${FLOORS[fi].f}階の${FLOORS[fi].name}で力尽きた。<br>オバチャンのパワーには勝たれへん。</p>`, [['10階からやり直す', startGame], ['タイトルへ', titleScreen, 'sub']]);
+}
+
+/* ===== 更新 ===== */
+function update(k) {
+  const F = FLOORS[fi], goal = F.len;
+  time += k / 60; floorT += k;
+  // プレイヤー
+  if (P.sayT > 0) P.sayT -= k;
+  if (P.fly > 0) { // 画面外へ吹っ飛び中
+    P.fly -= k; P.fx += P.fvx * k; P.fy += P.fvy * k; P.fvy += .32 * k; P.rot += P.spin * k; P.fs += .035 * k;
+    if (P.fly <= 0) {
+      if (hits >= MAXHIT && !god) { gameOver(); return; }
+      P.x = Math.max(30, P.x - 90); P.inv = 90; P.rot = 0; P.fs = 1; // 少し手前に戻って復帰
+    }
+  } else {
+    let ix = 0, iy = 0;
+    if (keys.arrowright || keys.d) ix++; // 左（戻る）はなし
+    if (keys.arrowup || keys.w) iy--; if (keys.arrowdown || keys.s) iy++;
+    const m = Math.hypot(ix, iy) || 1; P.x += ix / m * 3.3 * k; P.y += iy / m * 3.3 * k;
+    if (ix) P.face = ix;
+    if (ix || iy || drag) P.ph += .25 * k;
+  }
+  if (P.inv > 0 && !(P.fly > 0)) P.inv -= k;
+  P.y = Math.max(YMIN, Math.min(YMAX, P.y));
+  P.x = Math.max(16, Math.min(goal + 10, P.x));
+  const camT = Math.max(-20, Math.min(P.x - W * 0.35, goal + 150 - W));
+  cam += (camT - cam) * Math.min(1, .15 * k);
+  // オバチャン（上下に走り回る）
+  for (const o of obas) {
+    const d = OBA[o.t]; o.ph += .3 * k * (o.sp / 2);
+    let sp = o.sp;
+    if (o.t === 3) { o.cd -= k; if (o.cd < 0) { o.stop = o.stop > 0 ? 0 : 45; o.cd = o.stop ? 45 : rnd(60, 120); } sp = o.stop ? 0 : o.sp * 1.8; }
+    if (o.t === 5 && Math.abs(o.x - P.x) < 220) { o.dir = P.y > o.y ? 1 : -1; o.face = P.x > o.x ? 1 : -1; sp = o.sp * .85; }
+    if (o.t === 6) o.x = o.bx + Math.sin(o.ph * .15) * 28;
+    if (o.t === 7) { o.cd -= k; if (o.cd < 0) { o.dir = -o.dir; o.cd = rnd(25, 80); if (Math.random() < .4) o.face = -o.face; } o.x = o.bx + Math.sin(o.ph * .1) * 18; }
+    if (o.dash) { // 急ダッシュ：ふだんは歩き → 「！」→ 猛ダッシュ
+      o.dcd -= k;
+      if (o.dm === 0) { sp *= .55; if (o.dcd <= 0) { o.dm = 1; o.dcd = 20; } }
+      else if (o.dm === 1) { sp = 0; if (o.dcd <= 0) { o.dm = 2; o.dcd = 42; if (Math.abs(o.x - P.x) < 400) { o.say = pick(['セールや！', '今や！', '負けへんで！']); o.sayT = 50; } } }
+      else { sp *= 2.7; if (o.dcd <= 0) { o.dm = 0; o.dcd = rnd(70, 170); } }
+    }
+    if (o.vx) { // 斜め移動（決まった幅を行ったり来たり）
+      o.x += o.vx * k * (o.sp ? sp / o.sp : 1);
+      if (Math.abs(o.x - o.bx) > 70) { o.vx = -o.vx; o.x = o.bx + Math.sign(o.x - o.bx) * 70; o.face = Math.sign(o.vx); }
+    }
+    o.y += o.dir * sp * k;
+    if (o.y < YMIN) { o.y = YMIN; o.dir = 1; }
+    if (o.y > YMAX) { o.y = YMAX; o.dir = -1; }
+    if (o.sayT > 0) o.sayT -= k;
+    else if (Math.abs(o.x - P.x) < 320 && Math.random() < .004 * k) { o.say = pick(d.lines); o.sayT = 110; }
+    // 当たり判定
+    if (P.inv <= 0 && !(P.fly > 0) && Math.abs(o.x - P.x) < o.w / 2 + 9 && Math.abs(o.y - P.y) < 24) {
+      if (!god) hits++;
+      hud(); sHit(); shake = 14;
+      const last = hits >= MAXHIT && !god;
+      const dirx = Math.sign(P.x - o.x) || -1;
+      P.fx = sx(P.x); P.fy = P.y; P.fvx = dirx * (last ? 8 : 7); P.fvy = last ? -12 : -9;
+      P.spin = dirx * .38; P.fs = 1; P.fly = last ? 110 : 62; P.inv = 9999;
+      P.say = last ? 'うわぁぁぁ' : 'いってー！'; P.sayT = last ? 200 : 75;
+      if (last) beep(900, 1.4, 'triangle', .08, 120);
+      o.say = o.t === 7 ? pick(['ごめんなさーい！', 'あ、ぶつかった！', 'えへへ']) : pick(['あら堪忍な！', 'ごめんやで〜', 'ぼーっとしとったらアカン！', '大丈夫か？飴ちゃんあげよ']); o.sayT = 120;
+      pops.push({ x: P.x, y: P.y - 30, t: 50, s: pick(['ドーン！', 'ボヨーン！', 'バーン！']) });
+    }
+  }
+  pops = pops.filter(p => (p.t -= k) > 0);
+  if (shake > 0) shake -= k;
+  if (P.x >= goal - 6 && !(P.fly > 0)) floorClear();
+  if (Math.floor(floorT) % 6 === 0) $('time').textContent = time.toFixed(1) + '秒';
+}
+
+/* ===== 描画 ===== */
+const sx = x => x - Math.round(cam * dpr) / dpr;
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function drawStore() {
+  const F = FLOORS[fi], goal = F.len;
+  ctx.fillStyle = F.bg; ctx.fillRect(0, 0, W, H);
+  // 床タイル
+  // 床：横に長い赤じゅうたんの通路＋控えめな大判タイルの目地（動いてもチラつかない）
+  const fh = H - TOP - BOT, mid = TOP + fh / 2;
+  ctx.fillStyle = F.tile; ctx.globalAlpha = .7;
+  for (let y = TOP + fh / 4; y < H - BOT; y += fh / 2) ctx.fillRect(0, Math.round(y), W, 1);
+  const ox = -((Math.round(cam) % 200) + 200) % 200;
+  for (let x = ox; x < W; x += 200) { ctx.fillRect(x, TOP, 1, fh / 4); ctx.fillRect(x, H - BOT - fh / 4, 1, fh / 4); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#b8323a26'; ctx.fillRect(0, mid - 44, W, 88);
+  ctx.fillStyle = '#d4a23c66'; ctx.fillRect(0, mid - 44, W, 2); ctx.fillRect(0, mid + 42, W, 2);
+  // 奥の壁と棚
+  ctx.fillStyle = '#7a4a2a'; ctx.fillRect(0, 0, W, TOP);
+  const s0 = Math.floor(cam / 46) * 46;
+  for (let x = s0; x < cam + W + 46; x += 46) {
+    const k = Math.abs(Math.floor(x / 46)), X = sx(x);
+    ctx.fillStyle = '#5c3820'; ctx.fillRect(X, 6, 44, TOP - 10);
+    ctx.fillStyle = F.shelf[k % 3]; rr(X + 4, 10, 17, 22, 3); ctx.fill();
+    ctx.fillStyle = F.shelf[(k + 1) % 3]; rr(X + 23, 12, 17, 20, 3); ctx.fill();
+    ctx.fillStyle = F.shelf[(k + 2) % 3]; rr(X + 5, 38, 34, 22, 3); ctx.fill();
+    ctx.fillStyle = '#00000040'; ctx.fillRect(X, 34, 44, 3);
+  }
+  ctx.fillStyle = '#00000030'; ctx.fillRect(0, TOP, W, 6);
+  // 手前の陳列台のふち
+  ctx.fillStyle = '#7a4a2a'; ctx.fillRect(0, H - BOT, W, BOT); ctx.fillStyle = '#ffffff30'; ctx.fillRect(0, H - BOT, W, 2);
+  // スタート地点
+  if (sx(0) > -120) {
+    ctx.fillStyle = '#00000022'; ctx.fillRect(sx(-6), TOP, 4, H - TOP - BOT);
+    ctx.fillStyle = '#2f3b52'; rr(sx(0) + 6, TOP + 8, 150, 22, 6); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '800 12px "M PLUS Rounded 1c"'; ctx.textAlign = 'left';
+    ctx.fillText(fi === 0 ? '◀ レストランを出たところ' : '◀ エスカレーター降り口', sx(0) + 14, TOP + 24);
+  }
+  // バーゲンの垂れ幕（奥の壁）
+  for (let x = 500; x < goal - 300; x += 700) {
+    const X = sx(x); if (X < -200 || X > W + 20) continue;
+    ctx.fillStyle = '#e8322c'; rr(X, 4, 170, 30, 4); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(X + 3, 7, 164, 24);
+    ctx.fillStyle = '#fff'; ctx.font = '400 15px "Dela Gothic One"'; ctx.textAlign = 'center';
+    ctx.fillText(pick2(x, ['歳末大バーゲン', '本日限り 半額！', 'タイムセール中', '福袋 好評発売中']), X + 85, 25);
+  }
+  // ゴール
+  const G = sx(goal);
+  if (G < W + 40) {
+    ctx.fillStyle = '#f2c14e88'; ctx.fillRect(G - 20, TOP, 6, H - TOP - BOT);
+    const top = TOP + 24, h = H - TOP - BOT - 48;
+    if (fi === LAST) {
+      ctx.fillStyle = '#bfe6ff'; ctx.fillRect(G, 0, 200, H);
+      ctx.fillStyle = '#fff8'; ctx.fillRect(G + 10, top, 70, h / 2 - 2); ctx.fillRect(G + 10, top + h / 2 + 2, 70, h / 2 - 2);
+      ctx.strokeStyle = '#6b7c88'; ctx.lineWidth = 4; ctx.strokeRect(G + 8, top - 2, 74, h + 4);
+      ctx.fillStyle = '#2f3b52'; rr(G + 4, 16, 110, 30, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '400 17px "Dela Gothic One"'; ctx.textAlign = 'center'; ctx.fillText('出口 EXIT', G + 59, 38);
+    } else {
+      ctx.fillStyle = '#b8bec6'; ctx.fillRect(G, top, 140, h);
+      ctx.fillStyle = '#5d6670'; for (let i = 0; i < 9; i++) ctx.fillRect(G + 10 + i * 14, top + 10, 8, h - 20);
+      ctx.fillStyle = '#222'; ctx.fillRect(G, top - 8, 140, 8); ctx.fillRect(G, top + h, 140, 8);
+      ctx.fillStyle = '#2f3b52'; rr(G - 4, 12, 170, 34, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '400 14px "Dela Gothic One"'; ctx.textAlign = 'center'; ctx.fillText(`下りエスカレーター ${FLOORS[fi + 1].f}F ▶`, G + 81, 35);
+    }
+  }
+}
+const pick2 = (seed, a) => a[Math.abs(Math.round(seed / 700)) % a.length];
+
+function legs(ph, col, spread = 6) {
+  const s = Math.sin(ph) * 6;
+  ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-spread / 2, 4); ctx.lineTo(-spread / 2 + s, 16); ctx.moveTo(spread / 2, 4); ctx.lineTo(spread / 2 - s, 16); ctx.stroke();
+}
+function drawOba(o) {
+  const d = OBA[o.t], X = sx(o.x), Y = o.y;
+  if (X < -80 || X > W + 80) return;
+  ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(X, Y + 16, o.w / 2, 6, 0, 0, 7); ctx.fill();
+  const img = imgs.oba[o.t];
+  if (o.t === 7 && !(img && img.complete && img.naturalWidth)) { drawKid(o, X, Y); if (o.sayT > 0) bubble(X, Y - 40, o.say); return; }
+  if (img && img.complete && img.naturalWidth) { ctx.drawImage(img, X - 22, Y - 44, 44, 60); }
+  else {
+    ctx.save(); ctx.translate(X, Y); ctx.scale(o.face, 1);
+    const bob = Math.abs(Math.sin(o.ph)) * 2; ctx.translate(0, -bob);
+    if (o.t === 4) { // カート
+      ctx.fillStyle = '#9aa3ad'; rr(6, -12, 30, 20, 3); ctx.fill(); ctx.strokeStyle = '#6b7480'; ctx.lineWidth = 2; ctx.strokeRect(6, -12, 30, 20);
+      ctx.fillStyle = '#e8322c'; ctx.fillRect(10, -18, 10, 8); ctx.fillStyle = '#f2c14e'; ctx.fillRect(22, -20, 10, 10);
+      ctx.fillStyle = '#333'; ctx.beginPath(); ctx.arc(10, 12, 3, 0, 7); ctx.arc(32, 12, 3, 0, 7); ctx.fill();
+      ctx.translate(-14, 0);
+    }
+    legs(o.stop ? 0 : o.ph, '#f0c49a');
+    ctx.fillStyle = d.dress; rr(-14, -20, 28, 26, 10); ctx.fill();
+    if (o.t === 0) { ctx.fillStyle = '#5b3410'; for (const [a, b] of [[-8, -14], [4, -10], [-3, -2], [8, 0], [-10, 0]]) { ctx.beginPath(); ctx.ellipse(a, b, 2.6, 2, .5, 0, 7); ctx.fill(); } }
+    if (o.t === 5) { ctx.strokeStyle = '#222'; ctx.lineWidth = 2.5; for (let i = -10; i < 12; i += 7) { ctx.beginPath(); ctx.moveTo(i, -19); ctx.lineTo(i + 3, 5); ctx.stroke(); } }
+    if (o.t === 6) { ctx.fillStyle = '#fff'; for (const [a, b] of [[-7, -13], [5, -8], [-3, 0], [8, -1]]) { ctx.beginPath(); ctx.arc(a, b, 2.5, 0, 7); ctx.fill(); } }
+    ctx.strokeStyle = '#f0c49a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(10, -14); ctx.lineTo(18, -6 + Math.sin(o.ph) * 3); ctx.stroke();
+    if (o.t === 2) {
+      for (const [bx, c] of [[16, '#e8322c'], [-30, '#3a7bc8'], [24, '#f2c14e']]) { ctx.fillStyle = c; rr(bx, -10, 12, 16, 2); ctx.fill(); ctx.strokeStyle = '#0006'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bx + 6, -10, 4, Math.PI, 0); ctx.stroke(); }
+    } else if (o.t === 3) { ctx.fillStyle = '#ff5c8a'; ctx.beginPath(); ctx.arc(20, -6, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(17, -7, 2, 2); }
+    else { ctx.fillStyle = '#8b2d2d'; rr(-20, -10, 9, 11, 2); ctx.fill(); }
+    ctx.fillStyle = '#f5cfa8'; ctx.beginPath(); ctx.arc(0, -30, 11, 0, 7); ctx.fill();
+    ctx.fillStyle = d.hair; for (let a = 0; a < 9; a++) { const t = Math.PI + a * Math.PI / 8; ctx.beginPath(); ctx.arc(Math.cos(t) * 10, -32 + Math.sin(t) * 9, 5, 0, 7); ctx.fill(); }
+    if (o.t === 0 || o.t === 4) { ctx.fillStyle = '#111'; rr(1, -33, 12, 5, 2); ctx.fill(); }
+    else { ctx.strokeStyle = '#333'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(6, -30, 3, 0, 7); ctx.stroke(); ctx.fillStyle = '#222'; ctx.fillRect(5, -31, 2, 2); }
+    ctx.fillStyle = '#e8322c'; ctx.beginPath(); ctx.ellipse(8, -24, 3, 2, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#f28d8d88'; ctx.beginPath(); ctx.arc(2, -25, 3, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  if (o.dm === 1) { ctx.font = '400 22px "Dela Gothic One"'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('！', X, Y - 50); ctx.fillStyle = '#e8322c'; ctx.fillText('！', X, Y - 50); }
+  else if (o.dm === 2) { ctx.strokeStyle = '#3b0d1766'; ctx.lineWidth = 2; ctx.beginPath(); for (const dx of [-12, 0, 12]) { ctx.moveTo(X + dx, Y - 24 - o.dir * 22); ctx.lineTo(X + dx, Y - 24 - o.dir * 40); } ctx.stroke(); }
+  if (o.sayT > 0) bubble(X, Y - 50, o.say);
+}
+function drawKid(o, X, Y) {
+  ctx.save(); ctx.translate(X, Y); ctx.scale(o.face * .8, .8);
+  ctx.translate(0, -Math.abs(Math.sin(o.ph)) * 3);
+  legs(o.ph * 1.3, '#2f3b52', 6);
+  ctx.fillStyle = o.bx % 2 > 1 ? '#3fa7d6' : '#f0883e'; rr(-11, -16, 22, 20, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -7, 4, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#f5d3b0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(8, -12); ctx.lineTo(16, -20 + Math.sin(o.ph) * 4); ctx.moveTo(-8, -12); ctx.lineTo(-16, -20 - Math.sin(o.ph) * 4); ctx.stroke();
+  ctx.fillStyle = '#f5d3b0'; ctx.beginPath(); ctx.arc(0, -26, 11, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e8322c'; ctx.beginPath(); ctx.arc(0, -29, 11, Math.PI, 0); ctx.fill(); ctx.fillRect(0, -31, 16, 4); // 帽子
+  ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(5, -25, 1.8, 0, 7); ctx.arc(-2, -25, 1.8, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#a0522d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(2, -20, 3.5, .1, Math.PI - .1); ctx.stroke();
+  ctx.restore();
+}
+function bubble(x, y, s) {
+  y = Math.max(28, y);
+  ctx.font = '800 12px "M PLUS Rounded 1c"'; const w = ctx.measureText(s).width + 14;
+  const bx = Math.max(4, Math.min(W - w - 4, x - w / 2));
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3b0d17'; ctx.lineWidth = 2;
+  rr(bx, y - 20, w, 22, 10); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 4, y + 1); ctx.lineTo(x, y + 8); ctx.lineTo(x + 4, y + 1); ctx.fill();
+  ctx.fillStyle = '#3b0d17'; ctx.textAlign = 'center'; ctx.fillText(s, bx + w / 2, y - 5);
+}
+function drawBoy() {
+  const fly = P.fly > 0, X = fly ? P.fx : sx(P.x), Y = fly ? P.fy : P.y;
+  if (!fly && P.inv > 0 && Math.floor(P.inv / 5) % 2 === 0) return;
+  if (!fly) { ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(X, Y + 16, 12, 5, 0, 0, 7); ctx.fill(); }
+  ctx.save(); ctx.translate(X, Y - (fly ? 12 : 0)); ctx.rotate(P.rot); if (fly) ctx.scale(P.fs, P.fs);
+  if (imgs.boy && imgs.boy.complete && imgs.boy.naturalWidth) ctx.drawImage(imgs.boy, -18, -40, 36, 56);
+  else {
+    legs(P.ph, '#2f3b52', 7);
+    ctx.fillStyle = '#5b8fc9'; rr(-11, -16, 22, 22, 7); ctx.fill();
+    ctx.fillStyle = '#4a78ad'; ctx.fillRect(-5, -6, 10, 6);
+    ctx.fillStyle = '#333'; rr(-6, -12, 12, 7, 2); ctx.fill(); ctx.fillStyle = '#8fe08a'; ctx.fillRect(-4, -11, 8, 5); // ゲーム機
+    ctx.fillStyle = '#f5d3b0'; ctx.beginPath(); ctx.arc(0, -25, 10, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2b1d14'; ctx.beginPath(); ctx.arc(0, -28, 10, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); ctx.fillRect(-10, -31, 20, 4);
+    ctx.strokeStyle = '#222'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-4, -24, 3, 0, 7); ctx.moveTo(7, -24); ctx.arc(4, -24, 3, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-1, -24); ctx.lineTo(1, -24); ctx.stroke();
+    ctx.strokeStyle = '#a0522d'; ctx.beginPath(); ctx.arc(0, -19, 2.5, .2, Math.PI - .2); ctx.stroke();
+  }
+  ctx.restore();
+}
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (shake > 0) ctx.translate(rnd(-3, 3), rnd(-3, 3));
+  drawStore();
+  if (P) {
+    const list = obas.slice(); list.push({ boy: 1, y: P.y }); list.sort((a, b) => a.y - b.y);
+    for (const o of list) if (!o.boy) drawOba(o); else if (!(P.fly > 0)) drawBoy();
+    if (P.fly > 0) drawBoy(); // 吹っ飛び中は一番手前
+    if (P.sayT > 0) { // 少年のセリフ（画面外に出ても端に残す）
+      const fly = P.fly > 0, bx = Math.max(40, Math.min(W - 40, fly ? P.fx : sx(P.x)));
+      const by = Math.max(40, Math.min(H - 20, (fly ? P.fy - 40 * P.fs : P.y - 48)));
+      ctx.save(); if (P.say === 'うわぁぁぁ') { ctx.translate(bx, by); ctx.scale(1.5, 1.5); ctx.translate(-bx, -by); }
+      bubble(bx, by, P.say); ctx.restore();
+    }
+    for (const p of pops) {
+      ctx.globalAlpha = Math.min(1, p.t / 20); ctx.font = '400 22px "Dela Gothic One"'; ctx.textAlign = 'center';
+      const px = sx(p.x), py = Math.max(30, p.y - (50 - p.t) * .6);
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeText(p.s, px, py);
+      ctx.fillStyle = '#e8322c'; ctx.fillText(p.s, px, py); ctx.globalAlpha = 1;
+    }
+    // 進み具合バー（下）
+    const F = FLOORS[fi], prog = Math.min(1, Math.max(0, P.x / F.len));
+    ctx.fillStyle = '#0006'; rr(150, H - 10, W - 300, 6, 3); ctx.fill();
+    ctx.fillStyle = '#f2c14e'; rr(150, H - 10, (W - 300) * prog, 6, 3); ctx.fill();
+    ctx.fillStyle = '#3b0d17dd'; rr(8, 40, 136, 26, 8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = '800 13px "M PLUS Rounded 1c"'; ctx.textAlign = 'left'; ctx.fillText(`${F.f}F ${F.name}`, 16, 58);
+    if (test) { ctx.fillStyle = '#e8322c'; rr(W - (god ? 100 : 58), 40, god ? 92 : 50, 26, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(god ? 'テスト 無敵' : 'テスト', W - (god ? 92 : 50), 58); }
+  }
+}
+
+/* ===== エンディング：青空に向かってバンザイする少年の後ろ姿（シルエット） ===== */
+let endRun = 0;
+function startEndingAnim() {
+  const c = $('endcv'); if (!c) return;
+  const EW = 320, EH = 240, HZ = 176, id = ++endRun, g = c.getContext('2d'), d = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = EW * d; c.height = EH * d;
+  // 草花の配置（毎回同じ形になるよう固定の乱数）
+  let sd = 7; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  const grass = [];
+  for (let i = 0; i < 46; i++) { // 草の株
+    const x = rn() * EW, side = Math.abs(x - 160) > 50, n = 3 + Math.floor(rn() * 4);
+    for (let j = 0; j < n; j++) grass.push({ k: 'blade', x: x + (rn() - .5) * 8, h: (side ? 18 + rn() * 34 : 8 + rn() * 16), bend: (rn() - .5) * 22, lw: .6 + rn() * .7, seed: rn() * 6 });
+  }
+  for (let i = 0; i < 22; i++) { // 背の高い茎（花・つぼみ・葉っぱ）
+    let x = rn() * EW; if (Math.abs(x - 160) < 60) x += x < 160 ? -60 : 60;
+    grass.push({ k: 'stem', x, h: 45 + rn() * 75, bend: (rn() - .5) * 24, lw: .8 + rn() * .5, seed: rn() * 6, top: rn() < .45 ? 'flower' : rn() < .6 ? 'bud' : 'seed', leaves: 2 + Math.floor(rn() * 4) });
+  }
+  const t0 = performance.now(), INK = '#1a2238', GR = '#1f4a2c';
+  function boy() { // 原点＝足元、後ろ姿
+    g.fillStyle = INK; g.strokeStyle = INK; g.lineCap = 'round'; g.lineJoin = 'round';
+    // 足（少しひらいて、すきまから光がもれる）
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(s * 2.5, -50); g.lineTo(s * 15, -50); g.quadraticCurveTo(s * 14, -26, s * 12.5, -4); g.lineTo(s * 6, -4); g.quadraticCurveTo(s * 4.5, -26, s * 2.5, -50); g.fill();
+      g.beginPath(); g.ellipse(s * 9.5, -2.5, 6.5, 3, 0, 0, 7); g.fill();
+    }
+    // パーカーの体（なで肩、すそ広がり）
+    g.beginPath();
+    g.moveTo(-17, -46); g.quadraticCurveTo(-18.5, -70, -16.5, -88); g.quadraticCurveTo(-14, -98, -6, -101);
+    g.lineTo(6, -101); g.quadraticCurveTo(14, -98, 16.5, -88); g.quadraticCurveTo(18.5, -70, 17, -46);
+    g.quadraticCurveTo(0, -43, -17, -46); g.fill();
+    // フード
+    g.beginPath(); g.ellipse(0, -98, 11, 6.5, 0, 0, 7); g.fill();
+    // 腕（バンザイ：二の腕は太め、ひじで少し曲がる）
+    for (const s of [-1, 1]) {
+      g.lineWidth = 9; g.beginPath(); g.moveTo(s * 12, -93); g.quadraticCurveTo(s * 20, -104, s * 27, -116); g.stroke();
+      g.lineWidth = 7; g.beginPath(); g.moveTo(s * 27, -116); g.quadraticCurveTo(s * 35, -127, s * 41, -138); g.stroke();
+      // 手のひら＋指をひろげる
+      g.save(); g.translate(s * 43, -142); g.rotate(s * .55);
+      g.beginPath(); g.ellipse(0, 0, 4, 5, 0, 0, 7); g.fill();
+      g.lineWidth = 2;
+      for (const [fx, len] of [[-2.6, 6.5], [-.9, 7.5], [.9, 7.2], [2.6, 6]]) { g.beginPath(); g.moveTo(fx, -3); g.lineTo(fx * 1.6, -3 - len); g.stroke(); }
+      g.beginPath(); g.moveTo(-s * 3, 1); g.lineTo(-s * 8, -3); g.stroke();
+      g.restore();
+    }
+    // 首と頭
+    g.fillRect(-4.5, -108, 9, 9);
+    g.beginPath(); g.arc(0, -117, 12, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(-12, -116, 2.6, 4, 0, 0, 7); g.ellipse(12, -116, 2.6, 4, 0, 0, 7); g.fill();
+    // ぼさぼさの髪
+    for (let i = 0; i < 9; i++) { const q = Math.PI * (1.05 + i * .1); g.beginPath(); g.arc(Math.cos(q) * 11.5, -117 + Math.sin(q) * 11.5, 3.4, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(-2, -128); g.quadraticCurveTo(1, -136, 5, -133); g.quadraticCurveTo(3, -131, 3, -128); g.fill(); // アホ毛
+  }
+  function frame(now) {
+    if (id !== endRun || !c.isConnected) return;
+    const t = (now - t0) / 1000;
+    g.setTransform(d, 0, 0, d, 0, 0);
+    // 青空
+    const sky = g.createLinearGradient(0, 0, 0, HZ);
+    sky.addColorStop(0, '#1e7fe0'); sky.addColorStop(.55, '#5fb4f2'); sky.addColorStop(1, '#c4ecff');
+    g.fillStyle = sky; g.fillRect(0, 0, EW, HZ + 2);
+    // 太陽（少年の後ろ上）と光の筋
+    const SX = 212, SY = 46;
+    g.save(); g.globalAlpha = .1 + Math.sin(t * .8) * .03; g.fillStyle = '#fff';
+    for (let i = 0; i < 12; i++) { const a = t * .03 + i * Math.PI / 6; g.beginPath(); g.moveTo(SX, SY); g.lineTo(SX + Math.cos(a - .05) * 400, SY + Math.sin(a - .05) * 400); g.lineTo(SX + Math.cos(a + .05) * 400, SY + Math.sin(a + .05) * 400); g.fill(); }
+    g.restore();
+    const glow = g.createRadialGradient(SX, SY, 6, SX, SY, 70);
+    glow.addColorStop(0, '#ffffff'); glow.addColorStop(.25, '#fff6c8dd'); glow.addColorStop(1, '#fff6c800');
+    g.fillStyle = glow; g.fillRect(SX - 70, SY - 70, 140, 140);
+    g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(SX, SY, 15, 0, 7); g.fill();
+    // もこもこの白い雲（ゆっくり流れる）
+    g.fillStyle = '#ffffff';
+    for (const [bx, by, sc, sp] of [[30, 58, 1.1, 5], [130, 92, .8, 3], [290, 110, 1, 4], [-60, 128, .7, 6]]) {
+      const x = ((bx + t * sp) % 420 + 420) % 420 - 60;
+      for (const [ox, oy, r] of [[0, 0, 11], [12, -7, 14], [27, -3, 12], [38, 2, 9], [16, 4, 10]]) { g.beginPath(); g.arc(x + ox * sc, by + oy * sc, r * sc, 0, 7); g.fill(); }
+    }
+    // 遠くの山
+    g.fillStyle = '#7fa7c9';
+    g.beginPath(); g.moveTo(0, HZ); g.lineTo(0, 160); g.quadraticCurveTo(45, 146, 95, 164); g.quadraticCurveTo(115, 170, 125, HZ); g.fill();
+    g.beginPath(); g.moveTo(200, HZ); g.quadraticCurveTo(240, 150, 285, 158); g.quadraticCurveTo(306, 160, 320, 154); g.lineTo(320, HZ); g.fill();
+    // 海ときらきら
+    const sea = g.createLinearGradient(0, HZ, 0, 205); sea.addColorStop(0, '#5ab0e8'); sea.addColorStop(1, '#2b78c2');
+    g.fillStyle = sea; g.fillRect(0, HZ, EW, 40);
+    g.fillStyle = '#ffffff'; 
+    for (let i = 0; i < 14; i++) { const x = (i * 53 + 17) % EW, y = HZ + 4 + (i * 7) % 20, on = (Math.sin(t * 3 + i * 1.7) + 1) / 2; g.globalAlpha = on * .8; g.fillRect(x - 4, y, 8, 1.3); }
+    g.globalAlpha = 1;
+    // 手前の緑の丘
+    g.fillStyle = GR; g.beginPath(); g.moveTo(0, 206); g.quadraticCurveTo(80, 196, 160, 199); g.quadraticCurveTo(250, 202, 320, 196); g.lineTo(320, EH); g.lineTo(0, EH); g.fill();
+    // 少年（逆光のふち取り）
+    g.save(); g.translate(160, 214); g.scale(.95, .95);
+    g.shadowColor = '#fffbe0'; g.shadowBlur = 12; boy(); g.shadowBlur = 0; g.shadowColor = 'transparent'; boy(); g.restore();
+    // 草花（ゆれる）
+    g.strokeStyle = GR; g.fillStyle = GR; g.lineCap = 'round';
+    for (const p of grass) {
+      const sw = Math.sin(t * 1.2 + p.seed) * (p.k === 'stem' ? 2.5 : 1.2), bx = p.x, by = EH, tx = bx + p.bend + sw, ty = EH - 22 - p.h;
+      const cx = bx + p.bend * .2, cy = by - p.h * .7;
+      g.lineWidth = p.lw; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(cx, cy, tx, ty); g.stroke();
+      if (p.k !== 'stem') continue;
+      for (let j = 1; j <= p.leaves; j++) { // 葉っぱ
+        const u = j / (p.leaves + 1.5), lx = (1 - u) * (1 - u) * bx + 2 * (1 - u) * u * cx + u * u * tx, ly = (1 - u) * (1 - u) * by + 2 * (1 - u) * u * cy + u * u * ty, sd2 = j % 2 ? 1 : -1;
+        g.save(); g.translate(lx, ly); g.rotate(sd2 * .9 + sw * .05); g.beginPath(); g.ellipse(sd2 * 4, 0, 4.5, 1.3, 0, 0, 7); g.fill(); g.restore();
+      }
+      g.save(); g.translate(tx, ty);
+      if (p.top === 'flower') { for (let k = 0; k < 8; k++) { g.rotate(Math.PI / 4); g.beginPath(); g.ellipse(0, -4.2, 1.7, 3.6, 0, 0, 7); g.fill(); } g.beginPath(); g.arc(0, 0, 1.8, 0, 7); g.fill(); }
+      else if (p.top === 'bud') { g.beginPath(); g.ellipse(0, -2, 2.2, 3.4, 0, 0, 7); g.fill(); }
+      else { for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(k % 2 ? 2 : -2, -k * 2.5, 1.4, 2.2, k % 2 ? .5 : -.5, 0, 7); g.fill(); } }
+      g.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+let last = performance.now();
+function loop(now) {
+  const k = Math.min(3, (now - last) / 16.67); last = now;
+  if (state === 'play') update(k);
+  else if (P) { for (const o of obas) { o.ph += .3 * k; } }
+  render();
+  requestAnimationFrame(loop);
+}
+titleScreen();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
